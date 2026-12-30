@@ -12,6 +12,7 @@ from axisregistry import (
 )
 import pytest
 import os
+import re
 
 CWD = os.path.dirname(__file__)
 DATA_DIR = os.path.join(CWD, "data")
@@ -510,6 +511,8 @@ def test_stat(fp, sibling_fps):
     with open(stat_fp) as doc:
         expected = doc.read()
         got = dump(font["STAT"], font)
+        # FontTools 4.69 added axis name comments to AxisIndex in STAT dumps.
+        got = re.sub(r'(<AxisIndex value="\d+"/>)  <!-- .*? -->', r"\1", got)
         assert got == expected
 
 
