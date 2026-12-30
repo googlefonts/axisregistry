@@ -1,3 +1,4 @@
+from fontTools.fontBuilder import FontBuilder
 from fontTools.ttLib import TTFont
 from fontTools.misc.testTools import getXML
 from axisregistry import (
@@ -464,6 +465,21 @@ def test_fvar_instances(font_fp, dflt_coords, expected):
         for tag, val in coords.items():
             dflt_coords[tag] = val
         assert inst.coordinates == dflt_coords
+
+
+@pytest.mark.parametrize("default", [0, 1])
+def test_ital_instances(default):
+    builder = FontBuilder(1000)
+    builder.setupNameTable({"familyName": "Test", "styleName": "Regular"})
+    builder.setupFvar([("ital", 0, default, 1, "Italic")], [])
+    font = builder.font
+
+    build_fvar_instances(font)
+
+    assert [
+        (font["name"].getDebugName(inst.subfamilyNameID), inst.coordinates)
+        for inst in font["fvar"].instances
+    ] == [("Regular", {"ital": 0}), ("Italic", {"ital": 1})]
 
 
 def dump(table, ttFont=None):

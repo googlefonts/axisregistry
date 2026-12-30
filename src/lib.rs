@@ -710,16 +710,8 @@ mod fontations_impl {
             );
         }
         let wght_fallbacks = fallbacks.get("wght").ok_or("No wght fallbacks")?;
-        let min_ital: Option<f32> = axes
-            .iter()
-            .filter(|axis| axis.tag == "ital")
-            .map(|axis| axis.min)
-            .next();
-        let min_slnt: Option<f32> = axes
-            .iter()
-            .filter(|axis| axis.tag == "slnt")
-            .map(|axis| axis.min)
-            .next();
+        let ital_axis = axes.iter().find(|axis| axis.tag == "ital");
+        let slnt_axis = axes.iter().find(|axis| axis.tag == "slnt");
 
         let mut instances = vec![];
         let do_italic = if is_roman_and_italic {
@@ -740,12 +732,11 @@ mod fontations_impl {
                 if fvar_defaults.contains_key("wght") {
                     coordinates.insert("wght".to_string(), fallback.value());
                 }
-                if italic {
-                    if let Some(min) = min_ital {
-                        coordinates.insert("ital".to_string(), min);
-                    } else if let Some(min) = min_slnt {
-                        coordinates.insert("slnt".to_string(), min);
-                    }
+                if let Some(axis) = ital_axis {
+                    let value = if italic { axis.max } else { axis.min };
+                    coordinates.insert("ital".to_string(), value);
+                } else if let (true, Some(axis)) = (italic, slnt_axis) {
+                    coordinates.insert("slnt".to_string(), axis.min);
                 }
                 let subfamily_name_id = add_name(&mut name_table.name_record, &name);
                 let post_script_name_id = add_name(
@@ -1478,6 +1469,40 @@ mod tests {
             name,
             value,
             linked,
+        }
+    }
+
+    #[test]
+    fn test_ital_instances() {
+        use write_fonts::types::Fixed;
+
+        for default in [Fixed::ZERO, Fixed::ONE] {
+            let font = FontRef::new(OPEN_SANS_CONDENSED).unwrap();
+            let mut fvar: Fvar = font.fvar().unwrap().to_owned_table();
+            let axis = &mut fvar.axis_instance_arrays.axes[0];
+            axis.axis_tag = Tag::new(b"ital");
+            axis.min_value = Fixed::ZERO;
+            axis.default_value = default;
+            axis.max_value = Fixed::ONE;
+            fvar.axis_instance_arrays.instances.clear();
+            let mut builder = FontBuilder::new();
+            builder.add_table(&fvar).unwrap();
+            let input = builder.copy_missing_tables(font).build();
+
+            let data = build_fvar_instances(&input, None).unwrap();
+            let output = FontRef::new(&data).unwrap();
+            let fvar: Fvar = output.fvar().unwrap().to_owned_table();
+            let instances = &fvar.axis_instance_arrays.instances;
+            assert_eq!(instances.len(), 2);
+            let expected = [("Regular", Fixed::ZERO), ("Italic", Fixed::ONE)];
+            for (instance, (name, value)) in instances.iter().zip(expected) {
+                let style = output
+                    .localized_strings(instance.subfamily_name_id)
+                    .english_or_first()
+                    .unwrap();
+                assert_eq!(style.chars().collect::<String>(), name);
+                assert_eq!(instance.coordinates, vec![value]);
+            }
         }
     }
 

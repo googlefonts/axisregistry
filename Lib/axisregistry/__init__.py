@@ -436,11 +436,12 @@ def build_fvar_instances(ttFont, axis_dflts={}):
             coordinates = {k: v for k, v in axis_dflts.items()}
             if "wght" in fvar_dflts:
                 coordinates["wght"] = fallback.value
-            if is_italic:
-                if ital_axis:
-                    coordinates["ital"] = ital_axis.minValue
-                elif slnt_axis:
-                    coordinates["slnt"] = slnt_axis.minValue
+            if ital_axis:
+                coordinates["ital"] = (
+                    ital_axis.maxValue if is_italic else ital_axis.minValue
+                )
+            elif is_italic and slnt_axis:
+                coordinates["slnt"] = slnt_axis.minValue
 
             inst = NamedInstance()
             inst.subfamilyNameID = name_table.addName(name, platforms=NAME_PLATFORMS)
